@@ -60,11 +60,14 @@ function createTag(tag) {
 function readCatalogOptions() {
   // ШАГ 5.
   // Создайте FormData и верните query, category, onlyInStock и sort.
+  const formData = new FormData(filtersForm);
+  const values = Object.fromEntries(formData);
+
   return {
-    query: "",
-    category: "all",
-    onlyInStock: false,
-    sort: "default",
+    query: values.query ?? "",
+    category: values.category ?? "all",
+    onlyInStock: formData.has("onlyInStock"),
+    sort: values.sort ?? "default",
   };
 }
 
@@ -89,6 +92,25 @@ function createProductCard(product) {
   // Заполните остальные поля, dataset и список тегов.
   // Во время работы полезно временно выполнить:
   // console.log("Текущий товар:", product);
+  const categoryMeta = CATEGORY_META[product.category];
+
+  card.dataset.productId = product.id;
+  card.dataset.category = product.category;
+  fields.icon.textContent = categoryMeta?.icon ?? "";
+  fields.category.textContent = categoryMeta?.label ?? product.category;
+  fields.brand.textContent = product.brand;
+  fields.rating.textContent = product.rating.toFixed(1);
+  fields.price.textContent = formatMoney(product.price);
+
+  if (product.stock > 0) {
+    fields.stock.textContent = `В наличии: ${product.stock}`;
+    fields.stock.dataset.state = "available";
+  } else {
+    fields.stock.textContent = "Нет в наличии";
+    fields.stock.dataset.state = "empty";
+  }
+
+  fields.tags.replaceChildren(...product.tags.map(createTag));
 
   return card;
 }
@@ -96,11 +118,25 @@ function createProductCard(product) {
 function renderSummary(summary) {
   // ШАГ 3.
   // Покажите count, inStockCount и averageRating.
+  ui.count.textContent = summary.count;
+  ui.inStock.textContent = summary.inStockCount;
+  ui.averageRating.textContent =
+    summary.averageRating === 0 ? "—" : summary.averageRating;
 }
 
 function renderCatalog(items) {
   // ШАГ 1.
   // Создайте карточки, замените содержимое grid и переключите empty state.
+  if (items.length === 0) {
+    ui.grid.replaceChildren();
+    ui.grid.hidden = true;
+    ui.empty.hidden = false;
+    return;
+  }
+
+  ui.grid.replaceChildren(...items.map(createProductCard));
+  ui.grid.hidden = false;
+  ui.empty.hidden = true;
 }
 
 // Функция-координатор уже готова. Прочитайте её до начала работы.
@@ -129,6 +165,11 @@ filtersForm.addEventListener("submit", (event) => {
 });
 
 // ШАГ 4. Подключите input, change и click к updateCatalog()/handleResetFilters().
+ui.search.addEventListener("input", updateCatalog);
+ui.category.addEventListener("change", updateCatalog);
+ui.onlyInStock.addEventListener("change", updateCatalog);
+ui.sort.addEventListener("change", updateCatalog);
+ui.resetButton.addEventListener("click", handleResetFilters);
 
 // Начальный render. После реализации функций здесь появятся все товары.
 updateCatalog();
